@@ -1,5 +1,8 @@
 name: release
 
+# Append [skip release] to the last commit message to skip this workflow
+# (tag, GitHub release, PyPI publish, and version stamp).
+
 on:
   push:
     branches:
@@ -26,7 +29,7 @@ jobs:
 
   # Compute the calendar version and push the release tag (existing scheme).
   version:
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip release]')) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -189,7 +192,7 @@ jobs:
   # Attach all artifacts to the GitHub release; publish to PyPI when a token exists.
   publish:
     needs: [version, wheels, sdist]
-    if: ${{ github.ref == 'refs/heads/main' }}
+    if: (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip release]')) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -251,7 +254,8 @@ jobs:
       # Stamp the released version back into main so `uv add git+...` from
       # HEAD reports the real version, not 0.0.0 (the per-job stamps above
       # only exist in throwaway runner checkouts). GITHUB_TOKEN pushes do
-      # not re-trigger workflows, so this cannot loop.
+      # not re-trigger workflows; the commit also carries [skip release],
+      # so this cannot loop even if that behavior changes.
       - name: Stamp version back to main
         run: |
           set -euo pipefail
@@ -268,7 +272,7 @@ jobs:
           rm -f Cargo.toml.bak
           grep -q "^version = \"${version}\"[[:space:]]*$" Cargo.toml
           git add Cargo.toml
-          git commit -m "chore(release): stamp $version"
+          git commit -m "chore(release): stamp $version [skip release]"
           git push origin main
 
       # Trusted publishing (OIDC): PyPI verifies this workflow run's identity
