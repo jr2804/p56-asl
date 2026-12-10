@@ -76,17 +76,25 @@ jobs:
     needs:
     - quality
     strategy:
+      # One real failure must not cancel the sibling cell: a cancelled job reports
+      # "cancelled" rather than the platform-specific result, which hides whether
+      # the platform itself is broken.
+      fail-fast: false
       matrix:
         os:
         - ubuntu-latest
-        - macos-latest
         - windows-latest
         python-version:
 
         - "3.13"
         - "3.14"
 
+    # macOS is deliberately absent: the arm64 pool GitHub uses for `macos-latest`
+    # routinely fails to hand out a runner, and a starved job is cancelled with
+    # `steps: []`, failing the run and mailing the owner for an infrastructure
+    # hiccup no commit caused.
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
 
     steps:
     - name: Checkout
